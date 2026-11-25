@@ -22,6 +22,27 @@ class TestPersons:
         assert persons
         assert persons[0].normal_form == "Иван Петров"
 
+    def test_normalizes_female_name_in_dative(self) -> None:
+        # Словарь знает «Анне» и как несклоняемое слово: без дословной
+        # перепроверки нормальная форма осталась бы «Анне Смирнова».
+        found = extract_named_entities("Позвоните Анне Смирновой.")
+        persons = [entity for entity in found if entity.category == "PER"]
+        assert persons
+        assert persons[0].normal_form == "Анна Смирнова"
+
+    def test_cases_of_one_person_share_normal_form(self) -> None:
+        nominative = [
+            entity.normal_form
+            for entity in extract_named_entities("Анна Смирнова пришла.")
+            if entity.category == "PER"
+        ]
+        dative = [
+            entity.normal_form
+            for entity in extract_named_entities("Позвоните Анне Смирновой.")
+            if entity.category == "PER"
+        ]
+        assert nominative == dative == ["Анна Смирнова"]
+
 
 class TestLocations:
     def test_finds_location(self) -> None:
