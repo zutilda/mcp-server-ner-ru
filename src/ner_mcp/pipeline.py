@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 from .contacts import find_contacts
-from .models import Entity, ExtractResponse
+from .models import MAX_INPUT_CHARS, Entity, ExtractResponse
 from .ner import extract_named_entities
 from .pii import find_pii
 
@@ -57,12 +57,27 @@ def merge_entities(entities: list[Entity]) -> list[Entity]:
     return sorted(kept, key=lambda entity: (entity.start_char, entity.end_char))
 
 
+def _check_length(text: str) -> None:
+    """Отклонить текст длиннее предела с понятным сообщением.
+
+    Проверка стоит до обращения к модели: иначе мегабайтный текст ушёл бы
+    в Natasha и держал сервер занятым десятки секунд.
+    """
+    if len(text) > MAX_INPUT_CHARS:
+        raise ValueError(
+            f"текст длиннее допустимого: {len(text)} символов при пределе "
+            f"{MAX_INPUT_CHARS}. Разделите текст на части и вызовите "
+            f"инструмент для каждой части."
+        )
+
+
 def extract_entities(text: str) -> ExtractResponse:
     """Извлечь все поддерживаемые сущности из текста.
 
     Источники объединяются, пересечения разрешаются в пользу проверенных
     регуляркой совпадений. Пустой текст даёт пустой ответ.
     """
+    _check_length(text)
     candidates = find_contacts(text) + find_pii(text) + extract_named_entities(text)
     merged = merge_entities(candidates)
     return ExtractResponse(total_found=len(merged), entities=merged)

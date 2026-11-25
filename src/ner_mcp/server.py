@@ -16,8 +16,10 @@ import sys
 from typing import get_args
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from .models import (
+    MAX_INPUT_CHARS,
     PII_CATEGORIES,
     EntityCategory,
     ExtractResponse,
@@ -50,28 +52,40 @@ mcp = MCPServer(
     description=(
         "Извлечь из русского текста именованные сущности (персоны, локации, "
         "организации) и персональные данные (телефоны, почта, паспорт, ИНН, "
-        "СНИЛС, полис ОМС, банковская карта, адрес, дата рождения)"
+        "СНИЛС, полис ОМС, банковская карта, адрес, дата рождения). "
+        f"Длина текста — до {MAX_INPUT_CHARS} символов"
     )
 )
 def extract_entities(text: str) -> ExtractResponse:
     """Извлечь все поддерживаемые сущности с позициями в исходном тексте."""
     logger.info("extract_entities: получено %d символов", len(text))
-    response = _extract_entities(text)
+    try:
+        response = _extract_entities(text)
+    except ValueError as exc:
+        # Доменная ошибка предвидима (например, слишком длинный текст),
+        # поэтому клиент должен получить её текст, а не общее «ошибка
+        # выполнения инструмента».
+        raise ToolError(str(exc)) from exc
     logger.info("extract_entities: найдено %d сущностей", response.total_found)
     return response
 
 
 @mcp.tool(
     description=(
-        "Заменить найденные сущности плейсхолдерами вида NAME_1 и вернуть "
-        "карту соответствий. Карту нельзя отправлять во внешнюю модель — "
-        "по ней данные восстанавливаются"
+        "Заменить персональные данные (ФИО, телефон, почта, паспорт, ИНН, "
+        "СНИЛС, полис ОМС, карта, адрес, дата рождения) плейсхолдерами вида "
+        "NAME_1 и вернуть карту соответствий. Организации и локации не "
+        "заменяются. Карту нельзя отправлять во внешнюю модель — по ней "
+        f"данные восстанавливаются. Длина текста — до {MAX_INPUT_CHARS} символов"
     )
 )
 def redact_text(text: str) -> RedactResponse:
     """Обезличить текст и вернуть карту соответствий для обратной подстановки."""
     logger.info("redact_text: получено %d символов", len(text))
-    response = _redact_text(text)
+    try:
+        response = _redact_text(text)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
     logger.info("redact_text: заменено %d вхождений", response.total_replaced)
     return response
 

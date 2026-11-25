@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "MCP server for Russian NER and PII extraction with reversible redaction"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "mcp[cli]>=2.3.0",
     "natasha>=1.6.0",

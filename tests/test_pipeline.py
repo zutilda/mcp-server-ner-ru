@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from ner_mcp.models import Entity
-from ner_mcp.pipeline import extract_entities, merge_entities
+import pytest
+
+from ner_mcp.models import MAX_INPUT_CHARS, Entity
+from ner_mcp.pipeline import _check_length, extract_entities, merge_entities
 
 
 def make(
@@ -93,3 +95,16 @@ class TestExtractEntities:
         response = extract_entities(text)
         starts = [entity.start_char for entity in response.entities]
         assert starts == sorted(starts)
+
+
+class TestInputLimit:
+    def test_allows_text_at_the_limit(self) -> None:
+        _check_length("а" * MAX_INPUT_CHARS)
+
+    def test_rejects_text_over_the_limit(self) -> None:
+        with pytest.raises(ValueError, match="длиннее допустимого"):
+            _check_length("а" * (MAX_INPUT_CHARS + 1))
+
+    def test_extraction_rejects_long_text(self) -> None:
+        with pytest.raises(ValueError, match=str(MAX_INPUT_CHARS)):
+            extract_entities("а" * (MAX_INPUT_CHARS + 1))

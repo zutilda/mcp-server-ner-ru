@@ -1,8 +1,13 @@
 """Обратимое обезличивание текста плейсхолдерами.
 
-Модуль заменяет найденные сущности маркерами на латинице и возвращает карту
-соответствий. Карта остаётся у вызывающей стороны: если она не уходит во
-внешнюю модель, ответ можно восстановить в исходном виде.
+Модуль заменяет найденные персональные данные маркерами на латинице и
+возвращает карту соответствий. Карта остаётся у вызывающей стороны: если она
+не уходит во внешнюю модель, ответ можно восстановить в исходном виде.
+
+Скрываются только персональные данные по 152-ФЗ: ФИО, контакты,
+формализованные идентификаторы, адрес и дата рождения. Организации и локации
+в текст возвращаются без изменений — они не персональные данные, а для
+смысла текста часто необходимы.
 
 Плейсхолдер собирается из префикса категории и порядкового номера:
 ``NAME_1``, ``PASSPORT_1``, ``INN_1``. Нумерация отдельная для каждой
@@ -13,7 +18,13 @@ from __future__ import annotations
 
 import re
 
-from .models import Entity, MappingEntry, RedactResponse, RestoreResponse
+from .models import (
+    PII_CATEGORIES,
+    Entity,
+    MappingEntry,
+    RedactResponse,
+    RestoreResponse,
+)
 from .pipeline import extract_entities
 
 #: Префикс плейсхолдера для каждой поддерживаемой категории.
@@ -36,6 +47,21 @@ _PLACEHOLDER_PREFIX: dict[str, str] = {
 PLACEHOLDER_RE = re.compile(r"(?<![A-Z_])[A-Z][A-Z_]*_\d+(?![A-Z_])")
 
 
+def _marker_indexes(text: str) -> dict[str, int]:
+    """Вернуть максимальные номера маркеров по префиксам, найденным в тексте.
+
+    Нужно, чтобы не столкнуться с маркерами, которые уже были в исходном
+    тексте: если там есть ``NAME_1``, наши имена начнутся с ``NAME_2``,
+    и чужая строка не будет принята за наш плейсхолдер при восстановлении.
+    """
+    indexes: dict[str, int] = {}
+    for match in PLACEHOLDER_RE.finditer(text):
+        prefix, _, number = match.group(0).rpartition("_")
+        if number.isdigit():
+            indexes[prefix] = max(indexes.get(prefix, 0), int(number))
+    return indexes
+
+
 def redact_text(text: str, entities: list[Entity] | None = None) -> RedactResponse:
     """Заменить сущности плейсхолдерами и вернуть карту соответствий.
 
@@ -53,6 +79,9 @@ def redact_text(text: str, entities: list[Entity] | None = None) -> RedactRespon
     if entities is None:
         entities = extract_entities(text).entities
 
+    entities = [entity for entity in entities if entity.category in PII_CATEGORIES]
+
+    existing = _marker_indexes(text)
     counters: dict[str, int] = {}
     placeholders: dict[tuple[str, str], str] = {}
     mapping: list[MappingEntry] = []
@@ -63,7 +92,7 @@ def redact_text(text: str, entities: list[Entity] | None = None) -> RedactRespon
         placeholder = placeholders.get(key)
         if placeholder is None:
             prefix = _PLACEHOLDER_PREFIX[entity.category]
-            counters[prefix] = counters.get(prefix, 0) + 1
+            counters[prefix] = counters.get(prefix, existing.get(prefix, 0)) + 1
             placeholder = f"{prefix}_{counters[prefix]}"
             placeholders[key] = placeholder
             mapping.append(

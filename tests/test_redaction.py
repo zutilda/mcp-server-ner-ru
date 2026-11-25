@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ner_mcp.models import MappingEntry
+from ner_mcp.models import PII_CATEGORIES, MappingEntry
 from ner_mcp.redaction import PLACEHOLDER_RE, redact_text, restore_text
 
 
@@ -94,3 +94,44 @@ class TestRestore:
         response = restore_text("Текст без маркеров.", [])
         assert response.restored_text == "Текст без маркеров."
         assert response.total_replaced == 0
+
+
+class TestPersonalDataOnly:
+    def test_hides_person(self) -> None:
+        response = redact_text("Клиент Иван Петров из Газпрома оформил заказ.")
+        assert "Иван Петров" not in response.redacted_text
+        assert "NAME_1" in response.redacted_text
+
+    def test_keeps_organization(self) -> None:
+        response = redact_text("Клиент Иван Петров из Газпрома оформил заказ.")
+        assert "Газпрома" in response.redacted_text
+
+    def test_keeps_location(self) -> None:
+        response = redact_text("Иван Петров приехал в Казань.")
+        assert "Казань" in response.redacted_text
+
+    def test_mapping_contains_only_personal_data(self) -> None:
+        text = "Клиент Иван Петров из Газпрома, тел. +7 (999) 123-45-67."
+        response = redact_text(text)
+        assert response.mapping
+        assert all(entry.category in PII_CATEGORIES for entry in response.mapping)
+
+    def test_hides_address_together_with_city(self) -> None:
+        response = redact_text("Адрес: г. Москва, ул. Ленина, д. 5.")
+        assert "ADDRESS_1" in response.redacted_text
+        assert "Москва" not in response.redacted_text
+
+
+class TestMarkerCollision:
+    def test_skips_indexes_already_present_in_text(self) -> None:
+        text = "В тексте уже есть NAME_1. Клиент Иван Петров оформил заказ."
+        response = redact_text(text)
+        assert response.mapping[0].placeholder == "NAME_2"
+        assert "NAME_2" in response.redacted_text
+
+    def test_foreign_marker_reported_on_restore(self) -> None:
+        text = "В тексте уже есть NAME_1. Клиент Иван Петров оформил заказ."
+        redacted = redact_text(text)
+        restored = restore_text(redacted.redacted_text, redacted.mapping)
+        assert restored.unknown == ["NAME_1"]
+        assert "Иван Петров" in restored.restored_text
