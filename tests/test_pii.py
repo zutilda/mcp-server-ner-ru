@@ -30,6 +30,16 @@ class TestPassport:
     def test_ignores_phone_like_sequence(self) -> None:
         assert find_passports("8 999 123 45 67") == []
 
+    def test_ignores_number_after_another_identifier_label(self) -> None:
+        # «выдан» из предыдущей фразы попадает в окно контекста паспорта, и
+        # без проверки метки номер ИНН размечался бы как паспорт.
+        text = "Паспорт 45 06 123456 выдан отделом, ИНН 7707083893, адрес в Москве"
+        found = find_passports(text)
+        assert [entity.text for entity in found] == ["45 06 123456"]
+
+    def test_ignores_number_after_invoice_label(self) -> None:
+        assert find_passports("выдан счёт 4081781009 в банке") == []
+
 
 class TestInn:
     def test_finds_valid_legal_entity_inn(self) -> None:

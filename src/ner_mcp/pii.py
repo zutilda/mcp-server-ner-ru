@@ -106,18 +106,32 @@ def _is_phone_like(digits: str) -> bool:
     return len(digits) == 11 and digits[0] in {"7", "8"}
 
 
+#: Метки других идентификаторов непосредственно перед номером.
+#:
+#: Слово «выдан» из предыдущей фразы попадает в окно контекста паспорта, и
+#: тогда номер ИНН размечается как паспорт. Если номер стоит сразу после
+#: метки другого идентификатора, он относится к ней.
+_OTHER_IDENTIFIER_RE = re.compile(
+    r"(?:ИНН|СНИЛС|полис\w*|карт\w*|сч[её]т\w*|заказ\w*)\s*$",
+    re.IGNORECASE,
+)
+
+
 def find_passports(text: str) -> list[Entity]:
     """Найти серию и номер паспорта РФ.
 
     Совпадение без слова «паспорт», «серия» или «выдан» рядом отбрасывается:
     10 цифр подряд слишком часто оказываются телефоном или счётом, чтобы
-    считать их паспортом без подтверждающего контекста.
+    считать их паспортом без подтверждающего контекста. Дополнительно
+    отбрасываются номера, стоящие сразу после метки другого идентификатора.
     """
     found: list[Entity] = []
     for match in PASSPORT_RE.finditer(text):
         raw = match.group(0)
         digits = _digits(raw)
         if len(digits) != 10 or _is_phone_like(digits):
+            continue
+        if _OTHER_IDENTIFIER_RE.search(text[max(0, match.start() - 24) : match.start()]):
             continue
         if not PASSPORT_CONTEXT_RE.search(_context(text, match.start())):
             continue
