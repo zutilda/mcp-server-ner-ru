@@ -300,6 +300,7 @@ def main() -> None:
             },
             ensure_ascii=False,
             indent=2,
+            sort_keys=True,
         ),
         encoding="utf-8",
     )

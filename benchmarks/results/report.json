@@ -1,143 +1,143 @@
 {
-  "corpus_texts": 500,
-  "checksums_on": {
-    "counts": {
-      "ADDRESS": {
-        "tp": 200,
-        "fp": 0,
-        "fn": 0
-      },
-      "PHONE": {
-        "tp": 300,
-        "fp": 0,
-        "fn": 0
-      },
-      "PER": {
-        "tp": 600,
-        "fp": 0,
-        "fn": 0
-      },
-      "EMAIL": {
-        "tp": 200,
-        "fp": 0,
-        "fn": 0
-      },
-      "LOC": {
-        "tp": 200,
-        "fp": 0,
-        "fn": 0
-      },
-      "ORG": {
-        "tp": 291,
-        "fp": 0,
-        "fn": 9
-      },
-      "PASSPORT": {
-        "tp": 100,
-        "fp": 0,
-        "fn": 0
-      },
-      "OMS": {
-        "tp": 58,
-        "fp": 0,
-        "fn": 0
-      },
-      "SNILS": {
-        "tp": 41,
-        "fp": 0,
-        "fn": 0
-      },
-      "BIRTHDATE": {
-        "tp": 100,
-        "fp": 0,
-        "fn": 0
-      },
-      "INN": {
-        "tp": 54,
-        "fp": 0,
-        "fn": 0
-      },
-      "CARD": {
-        "tp": 46,
-        "fp": 0,
-        "fn": 0
-      }
-    }
-  },
   "checksums_off": {
     "counts": {
       "ADDRESS": {
-        "tp": 200,
+        "fn": 0,
         "fp": 0,
-        "fn": 0
-      },
-      "PHONE": {
-        "tp": 300,
-        "fp": 0,
-        "fn": 0
-      },
-      "PER": {
-        "tp": 600,
-        "fp": 0,
-        "fn": 0
-      },
-      "EMAIL": {
-        "tp": 200,
-        "fp": 0,
-        "fn": 0
-      },
-      "LOC": {
-        "tp": 200,
-        "fp": 0,
-        "fn": 0
-      },
-      "ORG": {
-        "tp": 291,
-        "fp": 0,
-        "fn": 9
-      },
-      "PASSPORT": {
-        "tp": 100,
-        "fp": 0,
-        "fn": 0
-      },
-      "INN": {
-        "tp": 54,
-        "fp": 146,
-        "fn": 0
-      },
-      "OMS": {
-        "tp": 58,
-        "fp": 42,
-        "fn": 0
-      },
-      "SNILS": {
-        "tp": 41,
-        "fp": 59,
-        "fn": 0
+        "tp": 200
       },
       "BIRTHDATE": {
-        "tp": 100,
+        "fn": 0,
         "fp": 0,
-        "fn": 0
+        "tp": 100
       },
       "CARD": {
-        "tp": 46,
+        "fn": 0,
         "fp": 54,
-        "fn": 0
+        "tp": 46
+      },
+      "EMAIL": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 200
+      },
+      "INN": {
+        "fn": 0,
+        "fp": 146,
+        "tp": 54
+      },
+      "LOC": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 200
+      },
+      "OMS": {
+        "fn": 0,
+        "fp": 42,
+        "tp": 58
+      },
+      "ORG": {
+        "fn": 9,
+        "fp": 0,
+        "tp": 291
+      },
+      "PASSPORT": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 100
+      },
+      "PER": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 600
+      },
+      "PHONE": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 300
+      },
+      "SNILS": {
+        "fn": 0,
+        "fp": 59,
+        "tp": 41
       }
     }
   },
+  "checksums_on": {
+    "counts": {
+      "ADDRESS": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 200
+      },
+      "BIRTHDATE": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 100
+      },
+      "CARD": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 46
+      },
+      "EMAIL": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 200
+      },
+      "INN": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 54
+      },
+      "LOC": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 200
+      },
+      "OMS": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 58
+      },
+      "ORG": {
+        "fn": 9,
+        "fp": 0,
+        "tp": 291
+      },
+      "PASSPORT": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 100
+      },
+      "PER": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 600
+      },
+      "PHONE": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 300
+      },
+      "SNILS": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 41
+      }
+    }
+  },
+  "corpus_texts": 500,
   "redaction_lemma": {
-    "placeholders": 1599,
+    "case_pair_texts": 100,
     "exact_roundtrip": 400,
-    "texts": 500,
-    "case_pair_texts": 100
+    "placeholders": 1599,
+    "texts": 500
   },
   "redaction_surface": {
-    "placeholders": 1699,
+    "case_pair_texts": 100,
     "exact_roundtrip": 500,
-    "texts": 500,
-    "case_pair_texts": 100
+    "placeholders": 1699,
+    "texts": 500
   }
 }
