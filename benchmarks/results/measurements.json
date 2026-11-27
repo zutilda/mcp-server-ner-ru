@@ -1,0 +1,29 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC 7713 64-Core Processor",
+    "cores": 2,
+    "memory_mb": 3911,
+    "python": "3.12.16",
+    "kernel": "6.8.0-147-generic"
+  },
+  "cold_start_import_s": {
+    "median": 1.0569705220405012,
+    "min": 0.974360115127638,
+    "max": 1.062246202956885
+  },
+  "server_ready_s": 1.7294765869155526,
+  "resident_memory_mb": 328,
+  "protocol_call": {
+    "median_ms": 16.011637984775007,
+    "min_ms": 11.927533894777298,
+    "max_ms": 24.96726089157164
+  },
+  "direct_call": {
+    "median_ms": 10.657806997187436,
+    "min_ms": 10.107950074598193,
+    "max_ms": 15.390860149636865
+  },
+  "overhead_ms": 5.353830987587571,
+  "overhead_percent": 50.23388947651644,
+  "runs": 30
+}
