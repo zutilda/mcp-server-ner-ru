@@ -101,6 +101,21 @@ class RedactResponse(BaseModel):
     total_replaced: int = Field(ge=0)
 
 
+class RedactResult(BaseModel):
+    """Результат обезличивания, который получает MCP-клиент.
+
+    Карты соответствий здесь нет намеренно: карта содержит исходные значения,
+    а результат вызова инструмента хост передаёт языковой модели. Клиент
+    получает идентификатор и передаёт его в ``restore_text``.
+    """
+
+    redacted_text: str = Field(description="Текст с заменой сущностей на плейсхолдеры")
+    redaction_id: str = Field(
+        description="Идентификатор карты соответствий на сервере; передайте его в restore_text",
+    )
+    total_replaced: int = Field(ge=0)
+
+
 class RestoreResponse(BaseModel):
     """Результат обратной подстановки плейсхолдеров."""
 

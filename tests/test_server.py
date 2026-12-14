@@ -16,6 +16,15 @@ def registered_tools() -> set[str]:
     return {tool.name for tool in asyncio.run(mcp.list_tools())}
 
 
+def payload(result: object) -> dict:
+    """Достать структурный ответ вызова инструмента.
+
+    ``call_tool`` типизирован как объединение с ``InputRequiredResult``,
+    поэтому поле берётся через getattr: сервер запросов на ввод не задаёт.
+    """
+    return getattr(result, "structured_content")
+
+
 class TestRegistration:
     def test_server_metadata(self) -> None:
         assert mcp.name == "ner-mcp"
@@ -47,6 +56,83 @@ class TestTaxonomy:
         # Организации и локации персональными данными не являются.
         assert "ORG" not in payload["pii_categories"]
         assert "LOC" not in payload["pii_categories"]
+
+
+class TestRedactionTool:
+    """Обезличивание не должно отдавать карту соответствий наружу."""
+
+    def redact(self, text: str) -> dict:
+        result = asyncio.run(mcp.call_tool("redact_text", {"text": text}))
+        return payload(result)
+
+    def test_response_has_no_mapping(self) -> None:
+        payload = self.redact("Клиент Иван Петров, тел. +7 (999) 123-45-67.")
+        assert "mapping" not in payload
+        assert payload["redaction_id"]
+
+    def test_response_has_no_original_values(self) -> None:
+        # Карта содержит исходные значения, и хост передаёт результат вызова
+        # языковой модели. Поэтому в ответе инструмента не должно быть ни
+        # одного исходного значения — только плейсхолдеры и идентификатор.
+        payload = self.redact(
+            "Клиент Иван Петров, тел. +7 (999) 123-45-67, почта ivan@example.ru."
+        )
+        dumped = json.dumps(payload, ensure_ascii=False)
+        for value in ("Иван Петров", "123-45-67", "ivan@example.ru"):
+            assert value not in dumped
+        assert "NAME_1" in dumped
+
+    def test_ids_differ_between_calls(self) -> None:
+        text = "Клиент Иван Петров."
+        assert self.redact(text)["redaction_id"] != self.redact(text)["redaction_id"]
+
+    def test_tool_schema_has_only_text(self) -> None:
+        tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
+        assert set(tools["redact_text"].input_schema["properties"]) == {"text"}
+
+
+class TestRestoreTool:
+    """Обратная подстановка выполняется по идентификатору карты."""
+
+    SOURCE = "Клиент Иван Петров, тел. +7 (999) 123-45-67."
+
+    def redact(self, text: str = SOURCE) -> dict:
+        result = asyncio.run(mcp.call_tool("redact_text", {"text": text}))
+        return payload(result)
+
+    def test_restores_by_id(self) -> None:
+        redacted = self.redact()
+        result = asyncio.run(
+            mcp.call_tool(
+                "restore_text",
+                {"text": redacted["redacted_text"], "redaction_id": redacted["redaction_id"]},
+            )
+        )
+        assert payload(result)["restored_text"] == self.SOURCE
+
+    def test_reports_placeholders_lost_by_model(self) -> None:
+        redacted = self.redact()
+        result = asyncio.run(
+            mcp.call_tool(
+                "restore_text",
+                {"text": "Клиент NAME_1.", "redaction_id": redacted["redaction_id"]},
+            )
+        )
+        assert "PHONE_1" in payload(result)["missing"]
+
+    def test_unknown_id_raises_tool_error(self) -> None:
+        with pytest.raises(ToolError, match="не найдена"):
+            asyncio.run(
+                mcp.call_tool(
+                    "restore_text",
+                    {"text": "Клиент NAME_1.", "redaction_id": "0000000000000000"},
+                )
+            )
+
+    def test_tool_schema_takes_id_not_mapping(self) -> None:
+        tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
+        properties = tools["restore_text"].input_schema["properties"]
+        assert set(properties) == {"text", "redaction_id"}
 
 
 class TestInputLimitReporting:

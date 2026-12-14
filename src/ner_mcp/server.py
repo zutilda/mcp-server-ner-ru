@@ -23,13 +23,13 @@ from .models import (
     PII_CATEGORIES,
     EntityCategory,
     ExtractResponse,
-    MappingEntry,
-    RedactResponse,
+    RedactResult,
     RestoreResponse,
 )
 from .pipeline import extract_entities as _extract_entities
 from .redaction import redact_text as _redact_text
 from .redaction import restore_text as _restore_text
+from .store import MappingStore
 
 logging.basicConfig(
     level=logging.INFO,
@@ -46,6 +46,9 @@ mcp = MCPServer(
         "данных из русского текста с обратимым обезличиванием"
     ),
 )
+
+#: Карты соответствий живут здесь и в ответы инструментов не попадают.
+store = MappingStore()
 
 
 @mcp.tool(
@@ -74,32 +77,49 @@ def extract_entities(text: str) -> ExtractResponse:
     description=(
         "Заменить персональные данные (ФИО, телефон, почта, паспорт, ИНН, "
         "СНИЛС, полис ОМС, карта, адрес, дата рождения) плейсхолдерами вида "
-        "NAME_1 и вернуть карту соответствий. Организации и локации не "
-        "заменяются. Карту нельзя отправлять во внешнюю модель — по ней "
-        f"данные восстанавливаются. Длина текста — до {MAX_INPUT_CHARS} символов"
+        "NAME_1 и вернуть идентификатор карты соответствий. Организации и "
+        "локации не заменяются. Карта соответствий остаётся на сервере и в "
+        "ответ не входит: по ней восстанавливаются исходные значения, и "
+        "передавать её языковой модели нельзя. Для обратной подстановки "
+        f"используйте restore_text. Длина текста — до {MAX_INPUT_CHARS} символов"
     )
 )
-def redact_text(text: str) -> RedactResponse:
-    """Обезличить текст и вернуть карту соответствий для обратной подстановки."""
+def redact_text(text: str) -> RedactResult:
+    """Обезличить текст и вернуть идентификатор карты соответствий."""
     logger.info("redact_text: получено %d символов", len(text))
     try:
         response = _redact_text(text)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
-    logger.info("redact_text: заменено %d вхождений", response.total_replaced)
-    return response
+    redaction_id = store.put(response.mapping)
+    logger.info(
+        "redact_text: заменено %d вхождений, карта %s",
+        response.total_replaced,
+        redaction_id,
+    )
+    return RedactResult(
+        redacted_text=response.redacted_text,
+        redaction_id=redaction_id,
+        total_replaced=response.total_replaced,
+    )
 
 
 @mcp.tool(
     description=(
-        "Вернуть исходные значения на места плейсхолдеров по карте "
-        "соответствий. Сообщает о плейсхолдерах, потерянных моделью, и о "
-        "неизвестных маркерах, которых нет в карте"
+        "Вернуть исходные значения на места плейсхолдеров по идентификатору "
+        "карты, полученному от redact_text. Сообщает о плейсхолдерах, "
+        "потерянных моделью, и о неизвестных маркерах, которых нет в карте"
     )
 )
-def restore_text(text: str, mapping: list[MappingEntry]) -> RestoreResponse:
-    """Выполнить обратную подстановку по карте соответствий."""
-    logger.info("restore_text: получено %d символов и %d записей карты", len(text), len(mapping))
+def restore_text(text: str, redaction_id: str) -> RestoreResponse:
+    """Выполнить обратную подстановку по карте, сохранённой на сервере."""
+    logger.info("restore_text: получено %d символов, карта %s", len(text), redaction_id)
+    mapping = store.get(redaction_id)
+    if mapping is None:
+        raise ToolError(
+            "Карта соответствий не найдена: идентификатор неизвестен или истёк. "
+            "Карта хранится на сервере ограниченное время, обезличьте текст заново."
+        )
     response = _restore_text(text, mapping)
     logger.info("restore_text: восстановлено %d вхождений", response.total_replaced)
     return response

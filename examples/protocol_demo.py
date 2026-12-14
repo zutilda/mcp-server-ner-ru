@@ -4,6 +4,10 @@
 печатает полученные ответы. Так видно, что сервер работает именно как
 MCP-сервер, а не только как библиотека: снаружи это обычные кадры протокола.
 
+Показан полный цикл: обезличивание текста, работа модели с обезличенным
+текстом и обратная подстановка по идентификатору карты. Самой карты в ответах
+нет — она остаётся на сервере, иначе хост передал бы её языковой модели.
+
 Внешние зависимости не требуются, Node.js не нужен.
 
 Запуск:
@@ -27,22 +31,13 @@ for _stream in (sys.stdout, sys.stderr):
 #: Запуск сервера тем же интерпретатором, что и скрипт: пакет уже установлен.
 SERVER = [sys.executable, "-c", "from ner_mcp.server import main; main()"]
 
-CALLS: list[tuple[str, dict[str, Any]]] = [
-    (
-        "tools/list",
-        {},
-    ),
-    (
-        "tools/call",
-        {
-            "name": "redact_text",
-            "arguments": {
-                "text": "Клиент Иван Петров, тел. +7 (999) 123-45-67, "
-                "почта ivan@example.ru, договор с Газпромом.",
-            },
-        },
-    ),
-]
+SOURCE = (
+    "Клиент Иван Петров, тел. +7 (999) 123-45-67, почта ivan@example.ru, "
+    "договор с Газпромом."
+)
+
+#: Ответ модели: она работает с плейсхолдерами и один из них потеряла.
+MODEL_REPLY = "Связаться с NAME_1 по телефону PHONE_1, письмо на EMAIL_1."
 
 
 def dump(value: Any, limit: int = 700) -> str:
@@ -78,6 +73,20 @@ def main() -> None:
         print()
         return response
 
+    def call(index: int, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        print("=" * 78)
+        print(f"Вызов инструмента {name}")
+        print("=" * 78)
+        response = exchange(
+            {
+                "jsonrpc": "2.0",
+                "id": index,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            }
+        )
+        return response["result"]["structuredContent"]
+
     try:
         print("=" * 78)
         print("Рукопожатие: клиент представляется и узнаёт возможности сервера")
@@ -103,24 +112,45 @@ def main() -> None:
         )
         stdin.flush()
 
-        for index, (method, params) in enumerate(CALLS, start=2):
-            print("=" * 78)
-            print(f"Вызов {method}")
-            print("=" * 78)
-            response = exchange(
-                {"jsonrpc": "2.0", "id": index, "method": method, "params": params}
-            )
-            if method == "tools/list":
-                tools = response["result"]["tools"]
-                print(f"Сервер объявил инструментов: {len(tools)}")
-                for tool in tools:
-                    print(f"  {tool['name']}: {tool.get('description', '').splitlines()[0]}")
-                print()
-            else:
-                content = response["result"]["structuredContent"]
-                print("Обезличенный текст:")
-                print(" ", content["redacted_text"])
-                print()
+        print("=" * 78)
+        print("Вызов tools/list")
+        print("=" * 78)
+        listed = exchange(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+        )
+        tools = listed["result"]["tools"]
+        print(f"Сервер объявил инструментов: {len(tools)}")
+        for tool in tools:
+            print(f"  {tool['name']}: {tool.get('description', '').splitlines()[0]}")
+        print()
+
+        redacted = call(3, "redact_text", {"text": SOURCE})
+        print("Обезличенный текст:")
+        print(" ", redacted["redacted_text"])
+        print()
+        print(f"Идентификатор карты: {redacted['redaction_id']}")
+        print(f"Заменено вхождений: {redacted['total_replaced']}")
+        print("Карты соответствий в ответе нет — она осталась на сервере.")
+        print()
+
+        print("=" * 78)
+        print("Ответ языковой модели (имитация): модель работает с плейсхолдерами")
+        print("=" * 78)
+        print(" ", MODEL_REPLY)
+        print()
+
+        restored = call(
+            4,
+            "restore_text",
+            {"text": MODEL_REPLY, "redaction_id": redacted["redaction_id"]},
+        )
+        print("Текст после обратной подстановки:")
+        print(" ", restored["restored_text"])
+        print()
+        print(f"Восстановлено вхождений: {restored['total_replaced']}")
+        print(f"Потеряно моделью: {restored['missing'] or 'нет'}")
+        print(f"Неизвестные маркеры: {restored['unknown'] or 'нет'}")
+        print()
     finally:
         stdin.close()
         process.wait(timeout=15)
